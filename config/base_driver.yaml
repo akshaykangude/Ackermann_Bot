@@ -1,0 +1,60 @@
+# Real-robot parameters for base_driver (geometry comes from geometry.yaml via the launch file).
+# Pin numbers are BCM GPIO numbers (not physical header pins) – see docs/WIRING.md.
+base_driver:
+  ros__parameters:
+    rate_hz: 50.0
+    cmd_timeout: 0.5
+    max_accel: 0.8
+    max_steer_rate: 3.0
+
+    # velocity PI (normalised by max_speed) – tune with `ros2 topic echo /base/debug`
+    kp: 0.8
+    ki: 4.0
+    kd: 0.0
+    kff: 1.0
+    min_duty: 0.08
+
+    # ── Hiwonder 4-channel I²C encoder motor driver (default backend) ──
+    motor_backend: i2c_hiwonder   # 'i2c_hiwonder' | 'gpio' (MDD3A section below)
+    i2c_bus: 1
+    i2c_address: 0x34
+    left_channel: 3               # motor plugged into M3
+    right_channel: 1              # motor plugged into M1
+    i2c_control: speed            # board's own speed PID (recommended) | 'pwm'
+    motor_type: 3                 # 3 = JGB37-520 encoder motor
+    encoder_polarity: 0           # set 1 only if the wheels run away at full speed
+    driver_battery: true          # /battery_state from the board ADC
+
+    # ── GPIO backend only (motor_backend: gpio) ──
+    # motor driver: 'ab' = Cytron MDD3A (default) | 'pwm_dir' = Cytron MDD10A
+    driver_type: ab
+    pwm_freq: 1000
+    left_pin1: 17      # MDD3A M1A
+    left_pin2: 27      # MDD3A M1B
+    right_pin1: 22     # MDD3A M2A
+    right_pin2: 23     # MDD3A M2B
+    left_motor_invert: false      # invert flags apply to BOTH backends
+    right_motor_invert: true
+
+    # encoders (3.3 V supply → outputs are Pi-safe)
+    left_enc_a: 24
+    left_enc_b: 25
+    right_enc_a: 6
+    right_enc_b: 16
+    left_enc_invert: false        # (both backends)
+    right_enc_invert: true
+    encoder_cpr: 3960.0   # 11 × 4 × 90
+
+    # LD-1501MG steering servo on GPIO12 hardware PWM
+    servo_backend: hw_pwm
+    servo_pin: 12
+    servo_pwm_chip: -1     # auto
+    servo_pwm_channel: 0
+    servo_center_us: 1500.0
+    servo_us_per_rad: 637.0
+    servo_invert: false
+    servo_min_us: 900.0
+    servo_max_us: 2100.0
+
+    battery_monitor: false   # true if you add an INA219 (I2C 0x40)
+    battery_cells: 3

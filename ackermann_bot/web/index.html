@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Ackermann Bot Live</title>
+<style>
+:root{
+  --bg:#0a0d12; --panel:#10151c; --panel2:#0d1218; --line:#1c2530; --line2:#26313e;
+  --text:#d3dce6; --dim:#6c7b8d; --faint:#3a4654;
+  --accent:#ff6b1a; --cyan:#2fd4ff; --green:#3ddc84; --red:#ff4d5e; --yellow:#ffc940; --violet:#a98bff;
+  --mono: ui-monospace, "JetBrains Mono", "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:13px/1.4 var(--mono);-webkit-font-smoothing:antialiased}
+body{background:
+  radial-gradient(1200px 600px at 10% -10%, rgba(255,107,26,.07), transparent 60%),
+  radial-gradient(900px 500px at 110% 10%, rgba(47,212,255,.06), transparent 60%), var(--bg)}
+header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid var(--line);
+  position:sticky;top:0;background:rgba(10,13,18,.85);backdrop-filter:blur(8px);z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.08em}
+.brand .logo{width:26px;height:26px;border:2px solid var(--accent);border-radius:6px;position:relative}
+.brand .logo:after{content:"";position:absolute;inset:5px;border-radius:2px;background:var(--accent);animation:pulse 2s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.brand small{color:var(--dim);font-weight:400;letter-spacing:.04em}
+.badge{padding:3px 8px;border-radius:4px;border:1px solid var(--line2);color:var(--dim);font-size:11px;letter-spacing:.08em}
+.badge.real{color:var(--green);border-color:rgba(61,220,132,.4)}
+.badge.mock{color:var(--violet);border-color:rgba(169,139,255,.4)}
+.badge.sim{color:var(--cyan);border-color:rgba(47,212,255,.4)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.chip{display:flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--line);border-radius:999px;font-size:11px;color:var(--dim)}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--faint);display:inline-block}
+.chip.ok i{background:var(--green);box-shadow:0 0 8px var(--green)}
+.chip.warn i{background:var(--yellow)}
+.chip.bad i{background:var(--red);box-shadow:0 0 8px var(--red)}
+.chip b{color:var(--text);font-weight:500}
+main{display:grid;grid-template-columns:repeat(12,1fr);gap:12px;padding:14px 18px 24px;max-width:1700px;margin:0 auto}
+.panel{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:10px;
+  display:flex;flex-direction:column;min-width:0;overflow:hidden;position:relative}
+.panel h2{margin:0;padding:9px 12px;font-size:11px;font-weight:600;letter-spacing:.14em;color:var(--dim);
+  border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.panel h2 .k{margin-left:auto;color:var(--text);letter-spacing:.02em;font-weight:500}
+.panel h2:before{content:"";width:6px;height:6px;background:var(--accent);border-radius:1px}
+.body{flex:1;position:relative;min-height:0}
+canvas{display:block;width:100%;height:100%}
+.span5{grid-column:span 5}.span4{grid-column:span 4}.span3{grid-column:span 3}.span6{grid-column:span 6}.span7{grid-column:span 7}
+.h-xl{height:470px}.h-l{height:330px}.h-m{height:290px}
+.stack{display:grid;grid-template-rows:1fr 1fr;gap:12px}
+.readout{position:absolute;left:10px;bottom:8px;display:flex;gap:14px;font-size:11px;color:var(--dim);pointer-events:none}
+.readout b{color:var(--text);font-weight:500}
+.readout.tr{left:auto;right:10px;top:8px;bottom:auto}
+#cam{width:100%;height:100%;object-fit:contain;background:#05070a;display:block}
+.nocam{position:absolute;inset:0;display:grid;place-items:center;color:var(--faint);font-size:12px;letter-spacing:.1em;text-align:center}
+.rec{position:absolute;top:8px;left:10px;font-size:10px;color:var(--red);letter-spacing:.12em;display:flex;gap:6px;align-items:center}
+.rec i{width:7px;height:7px;background:var(--red);border-radius:50%;animation:pulse 1s infinite}
+/* motors */
+.bars{padding:12px 14px;display:grid;gap:12px}
+.bar{display:grid;grid-template-columns:62px 1fr 64px;align-items:center;gap:10px;font-size:11px;color:var(--dim)}
+.track{height:12px;background:#0a0f15;border:1px solid var(--line);border-radius:3px;position:relative;overflow:hidden}
+.track:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line2)}
+.fill{position:absolute;top:0;bottom:0;transition:none}
+.bar .v{color:var(--text);text-align:right}
+.sys{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 14px 12px}
+.tile{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#0b1016}
+.tile .l{font-size:10px;color:var(--dim);letter-spacing:.1em}
+.tile .n{font-size:18px;margin-top:2px}
+.tile .n small{font-size:11px;color:var(--dim)}
+/* joystick */
+.joywrap{display:grid;grid-template-columns:1fr;place-items:center;gap:10px;padding:12px;height:100%}
+#pad{width:160px;height:160px;border-radius:50%;position:relative;touch-action:none;cursor:grab;
+  background:radial-gradient(circle,#121a23 0,#0b1016 70%);border:1px solid var(--line2);
+  box-shadow:inset 0 0 30px rgba(0,0,0,.6)}
+#pad:before,#pad:after{content:"";position:absolute;background:var(--line)}
+#pad:before{left:50%;top:10px;bottom:10px;width:1px}
+#pad:after{top:50%;left:10px;right:10px;height:1px}
+#knob{width:52px;height:52px;border-radius:50%;position:absolute;left:54px;top:54px;z-index:2;
+  background:radial-gradient(circle at 35% 30%,#ff9a5c,var(--accent) 55%,#b8440a);box-shadow:0 6px 20px rgba(255,107,26,.35)}
+#pad.disabled{opacity:.35;cursor:not-allowed}
+.joyrow{display:flex;gap:10px;align-items:center;width:100%;justify-content:center;font-size:11px;color:var(--dim)}
+input[type=range]{accent-color:var(--accent);width:110px}
+#estop{border:0;border-radius:8px;padding:10px 16px;font:700 12px var(--mono);letter-spacing:.12em;cursor:pointer;
+  background:var(--red);color:#fff;box-shadow:0 0 0 3px rgba(255,77,94,.2)}
+#estop.latched{background:#2a0f13;color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+.estopbanner{display:none;position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:9;background:var(--red);color:#fff;
+  padding:8px 16px;border-radius:6px;font-weight:700;letter-spacing:.14em}
+.estopbanner.on{display:block;animation:pulse 1s infinite}
+.offline{position:fixed;inset:auto 18px 18px auto;background:#1a1012;border:1px solid var(--red);color:var(--red);
+  padding:8px 12px;border-radius:6px;font-size:12px;display:none;z-index:9}
+.offline.on{display:block}
+.legend{position:absolute;right:10px;top:8px;display:flex;gap:12px;font-size:10px;color:var(--dim)}
+.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:5px}
+@media (max-width:1200px){.span5,.span4,.span3,.span6,.span7{grid-column:span 6}}
+@media (max-width:760px){main{grid-template-columns:1fr;padding:10px}.span5,.span4,.span3,.span6,.span7{grid-column:span 1}
+  .h-xl{height:380px}.chips{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo"></div>ACKERMANN&nbsp;BOT <small>// RPi 5 · ROS 2</small></div>
+  <span id="mode" class="badge">—</span>
+  <div class="chips" id="chips"></div>
+</header>
+<div class="estopbanner" id="estopBanner">E-STOP LATCHED</div>
+<div class="offline" id="offline">● link lost – reconnecting…</div>
+
+<main>
+  <section class="panel span5 h-xl">
+    <h2>VEHICLE · ACKERMANN GEOMETRY <span class="k" id="kVeh">—</span></h2>
+    <div class="body"><canvas id="cVeh"></canvas>
+      <div class="readout"><span>δ <b id="rDelta">0.0°</b></span><span>R <b id="rRad">∞</b></span><span>v <b id="rV">0.00</b> m/s</span><span>ω <b id="rW">0.00</b> rad/s</span></div>
+    </div>
+  </section>
+
+  <section class="panel span4 h-xl">
+    <h2>LIDAR · RPLIDAR C1 <span class="k" id="kScan">—</span></h2>
+    <div class="body"><canvas id="cScan"></canvas>
+      <div class="readout"><span>closest <b id="rClose">—</b></span><span>range <b id="rZoom">3 m</b></span><span style="color:var(--faint)">scroll to zoom</span></div>
+    </div>
+  </section>
+
+  <div class="span3 stack h-xl">
+    <section class="panel"><h2>SPEED</h2><div class="body"><canvas id="cSpeed"></canvas></div></section>
+    <section class="panel"><h2>STEERING</h2><div class="body"><canvas id="cSteer"></canvas></div></section>
+  </div>
+
+  <section class="panel span4 h-l">
+    <h2>ODOMETRY · PATH <span class="k" id="kOdom">—</span></h2>
+    <div class="body"><canvas id="cMap"></canvas>
+      <div class="readout tr" style="pointer-events:auto"><button id="clrTrail" style="background:none;border:1px solid var(--line2);color:var(--dim);font:11px var(--mono);border-radius:4px;padding:2px 8px;cursor:pointer">clear</button></div>
+    </div>
+  </section>
+
+  <section class="panel span3 h-l">
+    <h2>IMU · ATTITUDE <span class="k" id="kImu">—</span></h2>
+    <div class="body"><canvas id="cImu"></canvas></div>
+  </section>
+
+  <section class="panel span5 h-l">
+    <h2>PI CAMERA <span class="k" id="kCam">—</span></h2>
+    <div class="body">
+      <img id="cam" alt="">
+      <div class="nocam" id="nocam">NO CAMERA FRAMES<br><span style="font-size:11px">/camera/image_raw[/compressed]</span></div>
+      <div class="rec" id="rec" style="display:none"><i></i>LIVE</div>
+    </div>
+  </section>
+
+  <section class="panel span6 h-m">
+    <h2>TELEMETRY · 20 s</h2>
+    <div class="body"><canvas id="cChart"></canvas>
+      <div class="legend">
+        <span><i style="background:var(--faint)"></i>v target</span>
+        <span><i style="background:var(--accent)"></i>v meas</span>
+        <span><i style="background:var(--cyan)"></i>ω odom</span>
+        <span><i style="background:var(--violet)"></i>ω imu</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel span3 h-m">
+    <h2>DRIVE · POWER</h2>
+    <div class="body">
+      <div class="bars">
+        <div class="bar">DUTY L<div class="track"><div class="fill" id="bDL"></div></div><span class="v" id="vDL">0%</span></div>
+        <div class="bar">DUTY R<div class="track"><div class="fill" id="bDR"></div></div><span class="v" id="vDR">0%</span></div>
+        <div class="bar">WHEEL L<div class="track"><div class="fill" id="bWL"></div></div><span class="v" id="vWL">0 rpm</span></div>
+        <div class="bar">WHEEL R<div class="track"><div class="fill" id="bWR"></div></div><span class="v" id="vWR">0 rpm</span></div>
+      </div>
+      <div class="sys">
+        <div class="tile"><div class="l">BATTERY</div><div class="n" id="tBat">—</div></div>
+        <div class="tile"><div class="l">CPU</div><div class="n" id="tCpu">—</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel span3 h-m">
+    <h2>TELEOP <span class="k" id="kTele">WASD / joystick</span></h2>
+    <div class="body"><div class="joywrap">
+      <div id="pad"><div id="knob"></div></div>
+      <div class="joyrow">max <input type="range" id="gain" min="0.1" max="1" step="0.05" value="0.5"><b id="gainV">50%</b>
+        <button id="estop">E-STOP</button></div>
+    </div></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C = {accent:css('--accent'),cyan:css('--cyan'),green:css('--green'),red:css('--red'),yellow:css('--yellow'),
+  violet:css('--violet'),text:css('--text'),dim:css('--dim'),faint:css('--faint'),line:css('--line'),line2:css('--line2'),bg:'#0a0d12'};
+const TAU = Math.PI*2, deg = r => r*180/Math.PI;
+const clamp = (v,a,b) => Math.max(a,Math.min(b,v));
+const angDiff = (a,b) => Math.atan2(Math.sin(a-b),Math.cos(a-b));
+
+/* ───────────── config + state ───────────── */
+let cfg = {wheel_radius:.0325,wheelbase:.17,track:.165,max_steer:.45,max_speed:.35,lidar_yaw:Math.PI,lidar_x:.04,mode:'mock',teleop:true};
+const tgt = {odom:{x:0,y:0,yaw:0,v:0,w:0}, wheels:{steer:0,fl_steer:0,fr_steer:0,rl:0,rr:0,fl:0,fr:0,rl_vel:0,rr_vel:0},
+  imu:null, scan:null, debug:null, battery:null, rates:{}, sys:{}, cmd:{v:0,w:0}, estop:false};
+const view = {x:0,y:0,yaw:0,v:0,w:0,steer:0,fls:0,frs:0,rl:0,rr:0,fl:0,fr:0,roll:0,pitch:0,hdg:0,vt:0};
+let lastMsg = 0, trail = [], hist = [], scans = [];
+
+fetch('/config').then(r=>r.json()).then(c=>{cfg=Object.assign(cfg,c);
+  const m=$('mode'); m.textContent=(c.mode||'').toUpperCase(); m.className='badge '+(c.mode||'');
+  $('kVeh').textContent=`L ${(cfg.wheelbase*1000)|0} · T ${(cfg.track*1000)|0} · Ø${(cfg.wheel_radius*2000)|0} mm`;
+  if(!c.teleop){$('pad').classList.add('disabled');$('kTele').textContent='disabled';}
+}).catch(()=>{});
+
+function connect(){
+  const es = new EventSource('/events');
+  es.onmessage = e => {
+    const d = JSON.parse(e.data); lastMsg = performance.now();
+    for(const k of ['odom','wheels','imu','scan','debug','battery','rates','sys','cmd']) if(d[k]) tgt[k]=d[k];
+    tgt.estop = d.estop;
+    if(d.scan && d.scan.seq!==scans[0]?.src.seq){ scans.unshift({src:d.scan, t:performance.now()}); scans.length=Math.min(scans.length,4); }
+    const o=tgt.odom, now=performance.now()/1000;
+    const last=trail[trail.length-1];
+    if(!last || Math.hypot(o.x-last[0],o.y-last[1])>0.01) { trail.push([o.x,o.y]); if(trail.length>4000) trail.shift(); }
+    hist.push({t:now, vt:tgt.debug?tgt.debug.v_target:tgt.cmd.v, vm:o.v, wo:o.w, wi:tgt.imu?tgt.imu.gz:null});
+    while(hist.length && now-hist[0].t>20) hist.shift();
+    updateDom();
+  };
+  es.onerror = () => {};
+}
+connect();
+
+/* ───────────── canvas helpers ───────────── */
+const canv = {};
+function setup(id){
+  const c=$(id), ctx=c.getContext('2d'), o={c,ctx,w:0,h:0};
+  new ResizeObserver(()=>{const r=c.getBoundingClientRect(),dpr=devicePixelRatio||1;
+    c.width=Math.max(1,r.width*dpr); c.height=Math.max(1,r.height*dpr); o.w=r.width; o.h=r.height; ctx.setTransform(dpr,0,0,dpr,0,0);}).observe(c);
+  canv[id]=o; return o;
+}
+['cVeh','cScan','cSpeed','cSteer','cMap','cImu','cChart'].forEach(setup);
+function rrect(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function label(ctx,t,x,y,col,align='left',size=10){ctx.fillStyle=col;ctx.font=`${size}px ui-monospace,Menlo,monospace`;ctx.textAlign=align;ctx.fillText(t,x,y);}
+
+/* ───────────── VEHICLE (top view, forward = up) ───────────── */
+function drawVehicle(){
+  const {ctx,w,h}=canv.cVeh; if(!w) return;
+  const L=cfg.wheelbase,T=cfg.track,R=cfg.wheel_radius,WW=0.026;
+  const s=Math.min(h/(L*2.6), w/(T*3.2));                  // px per metre
+  const cx=w/2, cy=h*0.56;
+  const P=(x,y)=>[cx - y*s, cy - (x-L/2)*s];               // robot frame → screen
+  ctx.clearRect(0,0,w,h);
+
+  // moving ground grid in the odom frame (world slides under the robot)
+  const g=0.1, cyaw=Math.cos(view.yaw), syaw=Math.sin(view.yaw);
+  ctx.save(); ctx.translate(...P(0,0)); ctx.rotate(view.yaw);
+  ctx.strokeStyle='rgba(255,255,255,0.045)'; ctx.lineWidth=1;
+  const ext=Math.hypot(w,h)/s, ox=view.x, oy=view.y;
+  const x0=Math.floor((ox-ext)/g)*g, y0=Math.floor((oy-ext)/g)*g;
+  ctx.beginPath();
+  for(let gx=x0; gx<ox+ext; gx+=g){ const sy=(gx-ox)*s; ctx.moveTo(-ext*s, -sy); ctx.lineTo(ext*s,-sy); }
+  for(let gy=y0; gy<oy+ext; gy+=g){ const sx=-(gy-oy)*s; ctx.moveTo(sx,-ext*s); ctx.lineTo(sx,ext*s); }
+  ctx.stroke(); ctx.restore();
+
+  const delta=view.steer;
+  // ICR + Ackermann construction lines + predicted path
+  if(Math.abs(delta)>0.005){
+    const Rt=L/Math.tan(delta); const icr=P(0,Rt);
+    ctx.setLineDash([4,5]); ctx.lineWidth=1; ctx.strokeStyle='rgba(47,212,255,.45)';
+    for(const p of [[0,T/2],[0,-T/2],[L,T/2],[L,-T/2]]){ctx.beginPath();ctx.moveTo(...icr);ctx.lineTo(...P(...p));ctx.stroke();}
+    ctx.setLineDash([]);
+    // path arcs for each wheel
+    const dir=Math.sign(view.v||1), span=Math.min(1.6, 0.9/Math.abs(Rt)*Math.max(1,L*6));
+    const arcs=[[Math.abs(Rt),C.accent,2.2],[Math.hypot(Rt-T/2,0),'rgba(255,107,26,.35)',1],[Math.hypot(Rt+T/2,0),'rgba(255,107,26,.35)',1]];
+    for(const [rad,col,lw] of arcs){
+      ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.beginPath();
+      // centre ICR (screen), robot rear axle on circle at angle a0
+      const a0=Math.atan2(P(0,0)[1]-icr[1], P(0,0)[0]-icr[0]);
+      const sweep=-Math.sign(Rt)*dir*span;                   // screen-angle sweep
+      ctx.arc(icr[0],icr[1],rad*s,a0,a0+sweep,sweep<0); ctx.stroke();
+    }
+    ctx.fillStyle=C.cyan; ctx.beginPath(); ctx.arc(...icr,4,0,TAU); ctx.fill();
+    if(icr[0]>-20&&icr[0]<w+20) label(ctx,'ICR',icr[0]+7,icr[1]-6,C.cyan);
+  } else {
+    ctx.strokeStyle=C.accent; ctx.lineWidth=2.2; ctx.setLineDash([]); ctx.beginPath();
+    ctx.moveTo(...P(0,0)); ctx.lineTo(...P((view.v>=0?1:-1)*1.2,0)); ctx.stroke();
+  }
+
+  // chassis
+  // (x0,y0) = rear-right corner in robot frame; screen top-left = front-left corner
+  const plate=(x0,y0,lx,ly,fill,stroke,r=6)=>{const [a,b]=P(x0+lx,y0+ly);rrect(ctx,a,b,ly*s,lx*s,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1.2;ctx.stroke();}};
+  ctx.shadowColor='rgba(0,0,0,.6)'; ctx.shadowBlur=18;
+  plate(L/2-0.135,-0.06,0.27,0.12,'#161c24','#2c3744',8); ctx.shadowBlur=0;
+  plate(L/2-0.0525,-0.025,0.105,0.05,'rgba(200,30,40,.85)',null,3);           // battery
+  plate(L/2-0.045-0.0425,-0.028,0.085,0.056,'rgba(20,120,60,.9)','rgba(60,200,120,.5)',3); // Pi 5
+  const [fx,fy]=P(L/2-0.045,0); ctx.strokeStyle='rgba(255,255,255,.25)'; ctx.beginPath(); ctx.arc(fx,fy,0.014*s,0,TAU); ctx.stroke();
+  // fan blades spin with time
+  ctx.save(); ctx.translate(fx,fy); ctx.rotate(performance.now()/90); ctx.strokeStyle='rgba(255,255,255,.35)';
+  for(let i=0;i<5;i++){ctx.rotate(TAU/5);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0.012*s,0.004*s);ctx.stroke();} ctx.restore();
+  plate(L-0.04,-0.02,0.02,0.04,'rgba(30,80,220,.9)',null,2);                  // servo
+  // tie rod
+  const fl=P(L,T/2), fr=P(L,-T/2); ctx.strokeStyle='#8f99a6'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(...P(L-0.012,T/2-0.02)); ctx.lineTo(...P(L-0.012,-T/2+0.02)); ctx.stroke();
+  // axles
+  ctx.strokeStyle='#5b6672'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.moveTo(...P(0,T/2)); ctx.lineTo(...P(0,-T/2)); ctx.stroke();
+  // lidar with spinning beam
+  const [lx,ly]=P(cfg.lidar_x,0);
+  ctx.fillStyle='#1d2229'; ctx.strokeStyle='#39424d'; rrect(ctx,lx-0.028*s,ly-0.028*s,0.056*s,0.056*s,6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#0d1014'; ctx.beginPath(); ctx.arc(lx,ly,0.022*s,0,TAU); ctx.fill();
+  const la=performance.now()/1000*TAU*1.5;
+  ctx.strokeStyle='rgba(255,77,94,.9)'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(lx,ly); ctx.lineTo(lx+Math.cos(la)*0.02*s, ly+Math.sin(la)*0.02*s); ctx.stroke();
+  // camera
+  plate(0.12,-0.0125,0.006,0.025,'#1a8a4a',null,2);
+  const [kx,ky]=P(0.128,0); ctx.fillStyle=C.cyan; ctx.beginPath(); ctx.arc(kx,ky,3,0,TAU); ctx.fill();
+
+  // wheels with tread animation
+  const wheel=(x,y,ang,pos,isRear)=>{
+    const [px,py]=P(x,y); const wl=2*R*s, ww=WW*s;
+    ctx.save(); ctx.translate(px,py); ctx.rotate(-ang);
+    rrect(ctx,-ww/2,-wl/2,ww,wl,3); ctx.fillStyle='#07090c'; ctx.fill();
+    ctx.save(); ctx.clip();
+    const pitch=7, off=((pos*R*s)%pitch+pitch)%pitch;
+    ctx.strokeStyle='rgba(255,255,255,.16)'; ctx.lineWidth=2;
+    for(let yy=-wl/2-pitch; yy<wl/2+pitch; yy+=pitch){ctx.beginPath();ctx.moveTo(-ww/2,yy-off);ctx.lineTo(ww/2,yy-off+2);ctx.stroke();}
+    // orange spoke marker (like the URDF) travelling over the visible top
+    const mk=Math.sin(pos)*wl/2; ctx.fillStyle=Math.cos(pos)>0?C.accent:'rgba(255,107,26,.25)'; ctx.fillRect(-ww/2,-mk-1.5,ww,3);
+    ctx.restore();
+    ctx.strokeStyle=isRear?'rgba(255,107,26,.6)':'#3a4654'; ctx.lineWidth=1.2; rrect(ctx,-ww/2,-wl/2,ww,wl,3); ctx.stroke();
+    ctx.restore();
+  };
+  wheel(0, T/2, 0, view.rl, true);  wheel(0,-T/2, 0, view.rr, true);
+  wheel(L, T/2, view.fls, view.fl, false); wheel(L,-T/2, view.frs, view.fr, false);
+  // wheel angle labels
+  label(ctx,`${deg(view.fls).toFixed(1)}°`, fl[0]-T*s*0.25-14, fl[1]-4, C.dim,'right');
+  label(ctx,`${deg(view.frs).toFixed(1)}°`, fr[0]+T*s*0.25+14, fr[1]-4, C.dim,'left');
+
+  // velocity arrow at rear axle centre
+  const v=view.v, [ax,ay]=P(0,0), len=clamp(v/cfg.max_speed,-1,1)*L*s*0.9;
+  if(Math.abs(len)>2){ctx.strokeStyle=C.green;ctx.fillStyle=C.green;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ax,ay-len);ctx.stroke();
+    ctx.beginPath();const sgn=Math.sign(len);ctx.moveTo(ax,ay-len-6*sgn);ctx.lineTo(ax-5,ay-len+3*sgn);ctx.lineTo(ax+5,ay-len+3*sgn);ctx.fill();}
+  ctx.fillStyle=C.text; ctx.beginPath(); ctx.arc(ax,ay,3,0,TAU); ctx.fill();
+  label(ctx,'base_link',ax+10,ay+4,C.faint);
+  label(ctx,'▲ FWD',w-12,18,C.faint,'right');
+}
+
+/* ───────────── LIDAR radar ───────────── */
+let scanRange=3;
+$('cScan').addEventListener('wheel',e=>{e.preventDefault();scanRange=clamp(scanRange*(e.deltaY>0?1.15:0.87),0.5,12);$('rZoom').textContent=scanRange.toFixed(1)+' m';},{passive:false});
+function drawScan(){
+  const {ctx,w,h}=canv.cScan; if(!w) return;
+  const cx=w/2, cy=h/2, rad=Math.min(w,h)/2-14, s=rad/scanRange;
+  ctx.clearRect(0,0,w,h);
+  const grd=ctx.createRadialGradient(cx,cy,0,cx,cy,rad); grd.addColorStop(0,'rgba(47,212,255,.06)'); grd.addColorStop(1,'rgba(47,212,255,0)');
+  ctx.fillStyle=grd; ctx.beginPath(); ctx.arc(cx,cy,rad,0,TAU); ctx.fill();
+  // rings
+  const step=scanRange>6?2:scanRange>2.5?1:0.5;
+  ctx.lineWidth=1;
+  for(let r=step;r<=scanRange+1e-6;r+=step){ctx.strokeStyle=C.line2;ctx.beginPath();ctx.arc(cx,cy,r*s,0,TAU);ctx.stroke();label(ctx,r+'m',cx+3,cy-r*s-3,C.faint);}
+  for(let a=0;a<12;a++){const t=a*TAU/12;ctx.strokeStyle=C.line;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(t)*rad,cy+Math.sin(t)*rad);ctx.stroke();}
+  // sweep
+  const sw=(performance.now()/1000*TAU*0.8)%TAU;
+  const sg=ctx.createConicGradient?ctx.createConicGradient(sw-0.6,cx,cy):null;
+  if(sg){sg.addColorStop(0,'rgba(47,212,255,0)');sg.addColorStop(0.095,'rgba(47,212,255,.18)');sg.addColorStop(0.0955,'rgba(47,212,255,0)');
+    ctx.fillStyle=sg;ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,rad,sw-0.6,sw);ctx.closePath();ctx.fill();}
+  // points (robot frame: x fwd = up, y left = left)
+  const now=performance.now();
+  scans.forEach((sc,idx)=>{
+    const d=sc.src, alpha=idx===0?1:0.45/idx;
+    for(let i=0;i<d.r.length;i++){const r=d.r[i]; if(!r) continue;
+      const a=d.amin+i*d.ainc+cfg.lidar_yaw; const x=cfg.lidar_x+r*Math.cos(a), y=r*Math.sin(a);
+      const sx=cx-y*s, sy=cy-x*s; if(Math.hypot(sx-cx,sy-cy)>rad) continue;
+      const k=clamp(r/scanRange,0,1);
+      ctx.fillStyle = r<0.3?`rgba(255,77,94,${alpha})`: `hsla(${20+k*170},100%,${60-k*8}%,${alpha})`;
+      ctx.fillRect(sx-1.6,sy-1.6,3.2,3.2);}
+  });
+  // footprint
+  const L=cfg.wheelbase;
+  ctx.strokeStyle=C.accent; ctx.lineWidth=1.5; ctx.strokeRect(cx-0.06*s, cy-(L/2+0.135)*s, 0.12*s, 0.27*s);
+  ctx.fillStyle=C.accent; ctx.beginPath(); ctx.moveTo(cx,cy-(L/2+0.135)*s-7); ctx.lineTo(cx-5,cy-(L/2+0.135)*s+1); ctx.lineTo(cx+5,cy-(L/2+0.135)*s+1); ctx.fill();
+  const cl=tgt.scan?.closest;
+  if(cl!=null && cl<0.3){ctx.strokeStyle=`rgba(255,77,94,${0.5+0.5*Math.sin(now/120)})`;ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,rad-2,0,TAU);ctx.stroke();}
+}
+
+/* ───────────── gauges ───────────── */
+function drawSpeed(){
+  const {ctx,w,h}=canv.cSpeed; if(!w) return; ctx.clearRect(0,0,w,h);
+  const cx=w/2, r=Math.min(w*0.38,(h-24)/1.75), cy=14+r*1.1, a0=Math.PI*0.8, a1=Math.PI*2.2, mx=cfg.max_speed;
+  const ang=v=>a0+(a1-a0)*(clamp(v,-mx,mx)+mx)/(2*mx);
+  ctx.lineCap='round'; ctx.lineWidth=10; ctx.strokeStyle='#151c25'; ctx.beginPath(); ctx.arc(cx,cy,r,a0,a1); ctx.stroke();
+  const mid=ang(0), cur=ang(view.v);
+  const gr=ctx.createLinearGradient(cx-r,0,cx+r,0); gr.addColorStop(0,C.cyan); gr.addColorStop(1,C.accent);
+  ctx.strokeStyle=gr; ctx.beginPath(); ctx.arc(cx,cy,r,Math.min(mid,cur),Math.max(mid,cur)); ctx.stroke();
+  ctx.lineCap='butt'; ctx.lineWidth=1;
+  for(let i=0;i<=10;i++){const a=a0+(a1-a0)*i/10;ctx.strokeStyle=i===5?C.dim:C.faint;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*(r-16),cy+Math.sin(a)*(r-16));ctx.lineTo(cx+Math.cos(a)*(r-22),cy+Math.sin(a)*(r-22));ctx.stroke();}
+  const ta=ang(view.vt); ctx.fillStyle=C.text; ctx.beginPath(); ctx.arc(cx+Math.cos(ta)*(r+11),cy+Math.sin(ta)*(r+11),3,0,TAU); ctx.fill();
+  ctx.strokeStyle=C.accent; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(cur)*(r-26),cy+Math.sin(cur)*(r-26)); ctx.stroke();
+  ctx.fillStyle=C.accent; ctx.beginPath(); ctx.arc(cx,cy,5,0,TAU); ctx.fill();
+  label(ctx,view.v.toFixed(2),cx,cy+r*0.42+6,C.text,'center',22);
+  label(ctx,`m/s  · target ${view.vt.toFixed(2)}`,cx,cy+r*0.42+22,C.dim,'center');
+  label(ctx,`-${mx}`,cx+Math.cos(a0)*(r+4)-4,cy+Math.sin(a0)*(r+4)+14,C.faint,'center');
+  label(ctx,`+${mx}`,cx+Math.cos(a1)*(r+4)+4,cy+Math.sin(a1)*(r+4)+14,C.faint,'center');
+}
+function drawSteer(){
+  const {ctx,w,h}=canv.cSteer; if(!w) return; ctx.clearRect(0,0,w,h);
+  const r=Math.min(w*0.36,(h-34)/1.3), cx=w/2, cy=h-r*0.3-8, ms=cfg.max_steer;
+  ctx.lineWidth=1; ctx.strokeStyle=C.line2; ctx.beginPath(); ctx.arc(cx,cy,r,Math.PI,TAU); ctx.stroke();
+  const A=d=>-Math.PI/2-d;                                  // left steer → needle to the left
+  ctx.fillStyle='rgba(255,107,26,.08)'; ctx.beginPath(); ctx.moveTo(cx,cy); ctx.arc(cx,cy,r,A(ms),A(-ms)); ctx.closePath(); ctx.fill();
+  for(let d=-40;d<=40;d+=10){const a=A(d*Math.PI/180);ctx.strokeStyle=d===0?C.dim:C.faint;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);ctx.lineTo(cx+Math.cos(a)*(r-8),cy+Math.sin(a)*(r-8));ctx.stroke();
+    if(d%20===0) label(ctx,`${Math.abs(d)}`,cx+Math.cos(a)*(r+10),cy+Math.sin(a)*(r+10)+3,C.faint,'center');}
+  // steering wheel icon rotates with δ ×(servo travel)
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(-view.steer*3);
+  const sr=r*0.26; ctx.strokeStyle=C.text; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,0,sr,0,TAU); ctx.stroke();
+  ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(-sr,0); ctx.lineTo(sr,0); ctx.moveTo(0,0); ctx.lineTo(0,sr); ctx.stroke();
+  ctx.fillStyle=C.accent; ctx.fillRect(-3,-sr-4,6,8); ctx.restore();
+  const a=A(view.steer); ctx.strokeStyle=C.accent; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(cx+Math.cos(a)*r*0.45,cy+Math.sin(a)*r*0.45); ctx.lineTo(cx+Math.cos(a)*(r-2),cy+Math.sin(a)*(r-2)); ctx.stroke();
+  label(ctx,`${deg(view.steer).toFixed(1)}°`,12,22,C.text,'left',18);
+  label(ctx,view.steer>0.01?'LEFT':view.steer<-0.01?'RIGHT':'CENTER',12,38,C.dim);
+  label(ctx,`L ${deg(view.fls).toFixed(1)}°  R ${deg(view.frs).toFixed(1)}°`,w-10,22,C.dim,'right');
+}
+
+/* ───────────── odometry map ───────────── */
+$('clrTrail').onclick=()=>{trail=[];};
+let mapView={cx:0,cy:0,s:120};
+function drawMap(){
+  const {ctx,w,h}=canv.cMap; if(!w) return; ctx.clearRect(0,0,w,h);
+  let minx=view.x-0.5,maxx=view.x+0.5,miny=view.y-0.5,maxy=view.y+0.5;
+  for(const [x,y] of trail){minx=Math.min(minx,x);maxx=Math.max(maxx,x);miny=Math.min(miny,y);maxy=Math.max(maxy,y);}
+  const tS=Math.min((w-40)/(maxy-miny),(h-40)/(maxx-minx),400);
+  mapView.s+= (tS-mapView.s)*0.08; mapView.cx+=((minx+maxx)/2-mapView.cx)*0.08; mapView.cy+=((miny+maxy)/2-mapView.cy)*0.08;
+  const s=mapView.s, M=(x,y)=>[w/2-(y-mapView.cy)*s, h/2-(x-mapView.cx)*s];
+  // grid
+  const gs = s>200?0.25:s>60?0.5:s>25?1:2;
+  ctx.strokeStyle=C.line; ctx.lineWidth=1; ctx.beginPath();
+  const xr=(h/2)/s, yr=(w/2)/s;
+  for(let gx=Math.floor((mapView.cx-xr)/gs)*gs; gx<=mapView.cx+xr; gx+=gs){const [,sy]=M(gx,0);ctx.moveTo(0,sy);ctx.lineTo(w,sy);}
+  for(let gy=Math.floor((mapView.cy-yr)/gs)*gs; gy<=mapView.cy+yr; gy+=gs){const [sx]=M(0,gy);ctx.moveTo(sx,0);ctx.lineTo(sx,h);}
+  ctx.stroke(); label(ctx,`grid ${gs} m`,10,h-10,C.faint);
+  // origin
+  const o=M(0,0); ctx.strokeStyle=C.red; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(...o); ctx.lineTo(o[0],o[1]-18); ctx.stroke();
+  ctx.strokeStyle=C.green; ctx.beginPath(); ctx.moveTo(...o); ctx.lineTo(o[0]-18,o[1]); ctx.stroke(); label(ctx,'odom',o[0]+5,o[1]+12,C.faint);
+  // trail with fading gradient
+  if(trail.length>1){ctx.lineWidth=2.2; ctx.lineJoin='round';
+    for(let i=1;i<trail.length;i++){const a=i/trail.length; ctx.strokeStyle=`rgba(255,107,26,${0.15+0.85*a})`; ctx.beginPath(); ctx.moveTo(...M(...trail[i-1])); ctx.lineTo(...M(...trail[i])); ctx.stroke();}}
+  // robot
+  const [rx,ry]=M(view.x,view.y); ctx.save(); ctx.translate(rx,ry); ctx.rotate(-view.yaw);
+  ctx.fillStyle='rgba(255,107,26,.18)'; ctx.beginPath(); ctx.arc(0,0,16,0,TAU); ctx.fill();
+  ctx.fillStyle=C.accent; ctx.beginPath(); ctx.moveTo(0,-11); ctx.lineTo(7,8); ctx.lineTo(0,4); ctx.lineTo(-7,8); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+
+/* ───────────── IMU artificial horizon + heading tape ───────────── */
+function drawImu(){
+  const {ctx,w,h}=canv.cImu; if(!w) return; ctx.clearRect(0,0,w,h);
+  const has=!!tgt.imu; const cx=w/2, cy=h*0.43, r=Math.min(w*0.4,h*0.36);
+  ctx.save(); ctx.beginPath(); ctx.arc(cx,cy,r,0,TAU); ctx.clip();
+  ctx.translate(cx,cy); ctx.rotate(-view.roll*Math.PI/180); const po=clamp(view.pitch,-45,45)*r/45;
+  ctx.fillStyle='#173a5c'; ctx.fillRect(-2*r,-2*r+po,4*r,2*r); ctx.fillStyle='#4a3420'; ctx.fillRect(-2*r,po,4*r,2*r);
+  ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(-2*r,po); ctx.lineTo(2*r,po); ctx.stroke();
+  ctx.lineWidth=1; ctx.strokeStyle='rgba(255,255,255,.6)';
+  for(let p=-30;p<=30;p+=10){ if(!p) continue; const y=po-p*r/45, l=p%20?r*0.15:r*0.3; ctx.beginPath(); ctx.moveTo(-l,y); ctx.lineTo(l,y); ctx.stroke(); label(ctx,`${Math.abs(p)}`,l+4,y+3,'rgba(255,255,255,.6)');}
+  ctx.restore();
+  ctx.strokeStyle=C.line2; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(cx,cy,r,0,TAU); ctx.stroke();
+  for(const d of [-60,-45,-30,-20,-10,0,10,20,30,45,60]){const a=-Math.PI/2+d*Math.PI/180;ctx.strokeStyle=C.dim;ctx.lineWidth=d%30?1:2;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);ctx.lineTo(cx+Math.cos(a)*(r+(d%30?5:9)),cy+Math.sin(a)*(r+(d%30?5:9)));ctx.stroke();}
+  // roll pointer
+  const ra=-Math.PI/2-view.roll*Math.PI/180; ctx.fillStyle=C.accent; ctx.beginPath();
+  ctx.moveTo(cx+Math.cos(ra)*(r-2),cy+Math.sin(ra)*(r-2)); ctx.lineTo(cx+Math.cos(ra-0.07)*(r-12),cy+Math.sin(ra-0.07)*(r-12)); ctx.lineTo(cx+Math.cos(ra+0.07)*(r-12),cy+Math.sin(ra+0.07)*(r-12)); ctx.fill();
+  // aircraft symbol
+  ctx.strokeStyle=C.yellow; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(cx-r*0.45,cy); ctx.lineTo(cx-r*0.12,cy); ctx.lineTo(cx,cy+r*0.08); ctx.lineTo(cx+r*0.12,cy); ctx.lineTo(cx+r*0.45,cy); ctx.stroke();
+  // heading tape
+  const ty=h-38, tw=w-24, ppd=tw/90;
+  ctx.fillStyle='#0b1016'; rrect(ctx,12,ty,tw,26,4); ctx.fill(); ctx.strokeStyle=C.line; ctx.stroke();
+  ctx.save(); rrect(ctx,12,ty,tw,26,4); ctx.clip();
+  // yaw is CCW-positive (REP-103) → turning left scrolls the tape to the right
+  for(let d=Math.floor(view.hdg-50);d<=view.hdg+50;d++){ if(d%5) continue; const x=w/2-(d-view.hdg)*ppd;
+    ctx.strokeStyle=C.dim; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,ty); ctx.lineTo(x,ty+(d%15?5:9)); ctx.stroke();
+    if(d%30===0){const n=((d+180)%360+360)%360-180; label(ctx,`${n}°`,x,ty+21,n===0?C.accent:C.dim,'center');}}
+  ctx.restore();
+  ctx.fillStyle=C.accent; ctx.beginPath(); ctx.moveTo(w/2,ty+3); ctx.lineTo(w/2-5,ty-5); ctx.lineTo(w/2+5,ty-5); ctx.fill();
+  label(ctx,`R ${view.roll.toFixed(1)}°`,12,16,C.text); label(ctx,`P ${view.pitch.toFixed(1)}°`,12,30,C.text);
+  label(ctx,`Y ${view.hdg.toFixed(1)}°`,w-12,16,C.text,'right');
+  label(ctx,has?`ωz ${tgt.imu.gz.toFixed(2)}`:'no /imu',w-12,30,has?C.dim:C.red,'right');
+}
+
+/* ───────────── telemetry chart ───────────── */
+function drawChart(){
+  const {ctx,w,h}=canv.cChart; if(!w) return; ctx.clearRect(0,0,w,h);
+  const pad={l:40,r:12,t:26,b:20}, pw=w-pad.l-pad.r, ph=h-pad.t-pad.b, now=performance.now()/1000;
+  const mx=Math.max(cfg.max_speed,0.1), mw=Math.max(1.5, ...hist.map(p=>Math.abs(p.wo||0)), ...hist.map(p=>Math.abs(p.wi||0)));
+  const X=t=>pad.l+pw*(1-(now-t)/20), Yv=v=>pad.t+ph/2-v/mx*ph/2, Yw=v=>pad.t+ph/2-v/mw*ph/2;
+  ctx.strokeStyle=C.line; ctx.lineWidth=1; ctx.beginPath();
+  for(let i=0;i<=4;i++){const y=pad.t+ph*i/4;ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);} for(let s=0;s<=20;s+=5){const x=pad.l+pw*s/20;ctx.moveTo(x,pad.t);ctx.lineTo(x,pad.t+ph);} ctx.stroke();
+  label(ctx,`+${mx.toFixed(2)}`,pad.l-5,pad.t+4,C.dim,'right'); label(ctx,'0',pad.l-5,pad.t+ph/2+3,C.dim,'right'); label(ctx,`-${mx.toFixed(2)}`,pad.l-5,pad.t+ph,C.dim,'right');
+  for(let s=0;s<=20;s+=5) label(ctx,`-${20-s}s`,pad.l+pw*s/20,h-5,C.faint,'center');
+  const line=(key,Y,col,lw,dash)=>{ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.setLineDash(dash||[]);ctx.beginPath();let st=false;
+    for(const p of hist){const v=p[key]; if(v==null){st=false;continue;} const x=X(p.t), y=Y(v); st?ctx.lineTo(x,y):ctx.moveTo(x,y); st=true;} ctx.stroke(); ctx.setLineDash([]);};
+  line('vt',Yv,C.faint,1.5,[4,4]); line('wo',Yw,C.cyan,1.3); line('wi',Yw,C.violet,1.3); line('vm',Yv,C.accent,2.2);
+}
+
+/* ───────────── DOM readouts (on data) ───────────── */
+function setBar(el,val,max,col){const f=clamp(val/max,-1,1); el.style.left=(f<0?50+f*50:50)+'%'; el.style.width=Math.abs(f)*50+'%'; el.style.background=col;}
+function updateDom(){
+  const o=tgt.odom, d=tgt.debug, wh=tgt.wheels;
+  $('rV').textContent=o.v.toFixed(2); $('rW').textContent=o.w.toFixed(2);
+  $('kOdom').textContent=`x ${o.x.toFixed(2)}  y ${o.y.toFixed(2)}  θ ${deg(o.yaw).toFixed(0)}°`;
+  const dl=d?d.duty_l:0, dr=d?d.duty_r:0;
+  setBar($('bDL'),dl,1,C.accent); setBar($('bDR'),dr,1,C.accent); $('vDL').textContent=(dl*100).toFixed(0)+'%'; $('vDR').textContent=(dr*100).toFixed(0)+'%';
+  const rpmL=wh.rl_vel*60/TAU, rpmR=wh.rr_vel*60/TAU, rmax=cfg.max_speed/cfg.wheel_radius*60/TAU;
+  setBar($('bWL'),rpmL,rmax,C.cyan); setBar($('bWR'),rpmR,rmax,C.cyan); $('vWL').textContent=rpmL.toFixed(0)+' rpm'; $('vWR').textContent=rpmR.toFixed(0)+' rpm';
+  const b=tgt.battery; $('tBat').innerHTML=b?`${b.v.toFixed(2)}<small> V · ${(b.pct*100).toFixed(0)}%</small>`:'<small>no INA219</small>';
+  if(b) $('tBat').style.color=b.pct<0.15?C.red:b.pct<0.35?C.yellow:C.green;
+  const sy=tgt.sys; $('tCpu').innerHTML=sy.cpu_temp!=null?`${sy.cpu_temp.toFixed(0)}<small>°C · ${((sy.load||0)*100).toFixed(0)}%</small>`:'—';
+  if(sy.cpu_temp!=null) $('tCpu').style.color=sy.cpu_temp>80?C.red:sy.cpu_temp>70?C.yellow:C.text;
+  const sc=tgt.scan; $('rClose').textContent=sc&&sc.closest!=null?sc.closest.toFixed(2)+' m':'—'; $('rClose').style.color=sc&&sc.closest<0.3?C.red:'';
+  const rt=tgt.rates||{};
+  $('kScan').textContent=`${(rt.scan||0).toFixed(1)} Hz`; $('kImu').textContent=`${(rt.imu||0).toFixed(0)} Hz`; $('kCam').textContent=`${(rt.camera||0).toFixed(1)} fps`;
+  const chips=[['odom','odom'],['joint_states','joints'],['scan','scan'],['imu','imu'],['camera','cam'],['cmd_vel','cmd']];
+  $('chips').innerHTML=chips.map(([k,n])=>{const v=rt[k]||0;return `<span class="chip ${v>0.5?'ok':k==='cmd_vel'?'':'bad'}"><i></i>${n} <b>${v.toFixed(0)}</b></span>`;}).join('')+
+    (sy.mem!=null?`<span class="chip"><i style="background:var(--cyan)"></i>mem <b>${(sy.mem*100).toFixed(0)}%</b></span>`:'');
+  $('estopBanner').classList.toggle('on',!!tgt.estop); $('estop').classList.toggle('latched',!!tgt.estop); $('estop').textContent=tgt.estop?'RELEASE':'E-STOP';
+}
+
+/* ───────────── animation loop (smooth 60 fps between 15 Hz updates) ───────────── */
+let tPrev=performance.now();
+function frame(t){
+  const dt=Math.min(0.1,(t-tPrev)/1000); tPrev=t; const k=1-Math.exp(-dt*14);
+  const o=tgt.odom, wh=tgt.wheels;
+  view.x+=(o.x-view.x)*k; view.y+=(o.y-view.y)*k; view.yaw+=angDiff(o.yaw,view.yaw)*k;
+  view.v+=(o.v-view.v)*k; view.w+=(o.w-view.w)*k;
+  view.steer+=(wh.steer-view.steer)*k; view.fls+=(wh.fl_steer-view.fls)*k; view.frs+=(wh.fr_steer-view.frs)*k;
+  for(const n of ['rl','rr','fl','fr']) view[n]+=(wh[n]-view[n])*k;
+  view.vt+=((tgt.debug?tgt.debug.v_target:tgt.cmd.v)-view.vt)*k;
+  if(tgt.imu){view.roll+=(tgt.imu.roll-view.roll)*k; view.pitch+=(tgt.imu.pitch-view.pitch)*k; view.hdg+=angDiff(tgt.imu.yaw*Math.PI/180,view.hdg*Math.PI/180)*180/Math.PI*k;}
+  $('rDelta').textContent=deg(view.steer).toFixed(1)+'°';
+  $('rRad').textContent=Math.abs(view.steer)>0.005?(cfg.wheelbase/Math.tan(Math.abs(view.steer))).toFixed(2)+' m':'∞';
+  drawVehicle(); drawScan(); drawSpeed(); drawSteer(); drawMap(); drawImu(); drawChart();
+  $('offline').classList.toggle('on', performance.now()-lastMsg>2500);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ───────────── camera ───────────── */
+const cam=$('cam'); let camRetry=0;
+cam.onload=()=>{};
+function startCam(){cam.src='/camera.mjpg?'+Date.now();}
+cam.onerror=()=>{clearTimeout(camRetry);camRetry=setTimeout(startCam,3000);};
+setInterval(()=>{const live=(tgt.rates.camera||0)>0.2; $('nocam').style.display=live?'none':'grid'; $('rec').style.display=live?'flex':'none';},1000);
+startCam();
+
+/* ───────────── teleop: joystick + keyboard + e-stop ───────────── */
+const pad=$('pad'), knob=$('knob'); let joy={x:0,y:0,on:false}, keys={};
+$('gain').oninput=e=>{$('gainV').textContent=Math.round(e.target.value*100)+'%';};
+function setKnob(nx,ny){const R=54; knob.style.left=(54+nx*R)+'px'; knob.style.top=(54+ny*R)+'px';}
+function joyFromEvent(e){const r=pad.getBoundingClientRect(); let nx=(e.clientX-r.left-r.width/2)/(r.width/2-26), ny=(e.clientY-r.top-r.height/2)/(r.height/2-26);
+  const m=Math.hypot(nx,ny); if(m>1){nx/=m;ny/=m;} joy.x=nx; joy.y=ny; setKnob(nx,ny);}
+pad.addEventListener('pointerdown',e=>{if(!cfg.teleop)return; pad.setPointerCapture(e.pointerId); joy.on=true; joyFromEvent(e);});
+pad.addEventListener('pointermove',e=>{if(joy.on) joyFromEvent(e);});
+const release=()=>{joy={x:0,y:0,on:false}; knob.style.transition='left .15s, top .15s'; setKnob(0,0); setTimeout(()=>knob.style.transition='',160);};
+pad.addEventListener('pointerup',release); pad.addEventListener('pointercancel',release);
+addEventListener('keydown',e=>{if(['w','a','s','d','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){keys[e.key]=true;e.preventDefault();} if(e.key===' ')toggleEstop(true);});
+addEventListener('keyup',e=>{keys[e.key]=false;});
+function sendCmd(){
+  let nx=joy.x, ny=joy.y, active=joy.on;
+  const kb=(keys.w||keys.ArrowUp?1:0)-(keys.s||keys.ArrowDown?1:0), ks=(keys.a||keys.ArrowLeft?1:0)-(keys.d||keys.ArrowRight?1:0);
+  if(kb||ks){active=true; ny=-kb; nx=-ks; setKnob(nx*0.8,ny*0.8);} else if(!joy.on && (knob.style.left!=='54px')) setKnob(0,0);
+  if(!active||!cfg.teleop||tgt.estop) return;
+  const gain=+$('gain').value, v=-ny*cfg.max_speed*gain, delta=-nx*cfg.max_steer;
+  const w=Math.abs(v)>0.01? v*Math.tan(delta)/cfg.wheelbase : -nx*0.3;   // at standstill: pre-steer only
+  fetch('/cmd',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({v,w})}).catch(()=>{});
+}
+setInterval(sendCmd,100);
+function toggleEstop(force){const on=force===true?true:!tgt.estop; fetch('/estop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on})}).then(r=>r.json()).then(j=>{tgt.estop=j.estop;updateDom();});}
+$('estop').onclick=()=>toggleEstop();
+</script>
+</body>
+</html>

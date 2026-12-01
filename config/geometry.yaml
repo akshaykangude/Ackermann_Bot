@@ -1,0 +1,29 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Single source of truth for the robot's geometry.
+#  Used by: the URDF (xacro), the base driver, the dashboard and Gazebo.
+#  MEASURE YOUR CHASSIS and update these numbers – everything else follows.
+# ─────────────────────────────────────────────────────────────────────────────
+wheel_radius: 0.0325      # m   – measure tyre diameter / 2
+wheel_width: 0.026        # m
+wheelbase: 0.170          # m   – front axle centre ↔ rear axle centre
+track: 0.165              # m   – left wheel centre ↔ right wheel centre (rear)
+max_steer: 0.45           # rad – max virtual (bicycle-model) steering angle (~26°)
+max_speed: 0.35           # m/s – 12 V motor 110 rpm no-load ≈ 0.37 m/s with 65 mm wheels
+
+chassis_length: 0.270     # m   – lower aluminium plate
+chassis_width: 0.120      # m
+chassis_height: 0.045     # m   – underside of plate above ground (wheel axle ≈ wheel_radius)
+deck_height: 0.060        # m   – gap between lower plate and upper (raised) deck
+
+mass_base: 1.6            # kg  – chassis + battery + electronics
+mass_wheel: 0.07          # kg
+
+# Sensor poses relative to base_link (x forward, y left, z up), metres / radians
+lidar_x: 0.040
+lidar_z: 0.115
+lidar_yaw: 3.14159        # RPLidar C1: 0° points to the cable side → cable facing backwards ⇒ yaw = π
+imu_x: -0.020
+imu_z: 0.050
+camera_x: 0.125
+camera_z: 0.085
+camera_pitch: 0.15        # rad – tilted slightly down

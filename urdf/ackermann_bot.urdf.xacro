@@ -1,0 +1,311 @@
+<?xml version="1.0"?>
+<!--
+  Hiwonder Ackermann metal chassis + Raspberry Pi 5 + RPLidar C1 + IMU + Pi Camera
+  base_footprint : on the ground, below the rear-axle centre (REP-105)
+  base_link      : rear-axle centre (where the bicycle-model is defined)
+  Geometry comes from config/geometry.yaml.
+-->
+<robot name="ackermann_bot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:arg name="geometry_file" default="$(find ackermann_bot)/config/geometry.yaml"/>
+  <xacro:arg name="sim" default="false"/>
+  <xacro:property name="g" value="${xacro.load_yaml('$(arg geometry_file)')}"/>
+
+  <xacro:property name="R"   value="${g['wheel_radius']}"/>
+  <xacro:property name="WW"  value="${g['wheel_width']}"/>
+  <xacro:property name="L"   value="${g['wheelbase']}"/>
+  <xacro:property name="T"   value="${g['track']}"/>
+  <xacro:property name="CL"  value="${g['chassis_length']}"/>
+  <xacro:property name="CW"  value="${g['chassis_width']}"/>
+  <xacro:property name="PLATE_Z" value="${g['chassis_height'] - R + 0.001}"/>
+  <xacro:property name="DECK_Z"  value="${PLATE_Z + g['deck_height']}"/>
+  <xacro:property name="TH"  value="0.003"/>
+  <xacro:property name="MAXS" value="${g['max_steer'] * 1.4}"/>
+
+  <!-- ───────────── materials ───────────── -->
+  <material name="anodized"><color rgba="0.08 0.09 0.11 1"/></material>
+  <material name="alu"><color rgba="0.62 0.65 0.70 1"/></material>
+  <material name="rubber"><color rgba="0.04 0.04 0.04 1"/></material>
+  <material name="accent"><color rgba="1.0 0.42 0.0 1"/></material>
+  <material name="pcb"><color rgba="0.05 0.45 0.20 1"/></material>
+  <material name="gold"><color rgba="0.85 0.65 0.25 1"/></material>
+  <material name="servo_blue"><color rgba="0.10 0.30 0.85 1"/></material>
+  <material name="battery"><color rgba="0.75 0.10 0.12 1"/></material>
+  <material name="lidar"><color rgba="0.12 0.12 0.14 1"/></material>
+  <material name="lens"><color rgba="0.20 0.75 1.0 1"/></material>
+  <material name="imu_red"><color rgba="0.90 0.20 0.25 1"/></material>
+
+  <!-- ───────────── inertia helpers ───────────── -->
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertia ixx="${m*(y*y+z*z)/12}" ixy="0" ixz="0" iyy="${m*(x*x+z*z)/12}" iyz="0"
+             izz="${m*(x*x+y*y)/12}"/>
+  </xacro:macro>
+  <xacro:macro name="cyl_inertia" params="m r h">
+    <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0" iyy="${m*(3*r*r+h*h)/12}" iyz="0"
+             izz="${m*r*r/2}"/>
+  </xacro:macro>
+
+  <!-- ───────────── base ───────────── -->
+  <link name="base_footprint"/>
+
+  <link name="base_link">
+    <!-- lower aluminium plate -->
+    <visual>
+      <origin xyz="${L/2} 0 ${PLATE_Z}"/>
+      <geometry><box size="${CL} ${CW} ${TH}"/></geometry>
+      <material name="anodized"/>
+    </visual>
+    <!-- side rails -->
+    <visual>
+      <origin xyz="${L/2} ${CW/2 - 0.004} ${PLATE_Z + 0.012}"/>
+      <geometry><box size="${CL*0.92} 0.004 0.024"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <visual>
+      <origin xyz="${L/2} ${-CW/2 + 0.004} ${PLATE_Z + 0.012}"/>
+      <geometry><box size="${CL*0.92} 0.004 0.024"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <!-- raised deck -->
+    <visual>
+      <origin xyz="${L/2} 0 ${DECK_Z}"/>
+      <geometry><box size="${CL*0.85} ${CW} ${TH}"/></geometry>
+      <material name="anodized"/>
+    </visual>
+    <!-- standoffs -->
+    <xacro:macro name="standoff" params="x y">
+      <visual>
+        <origin xyz="${x} ${y} ${(PLATE_Z + DECK_Z)/2}"/>
+        <geometry><cylinder radius="0.004" length="${DECK_Z - PLATE_Z}"/></geometry>
+        <material name="alu"/>
+      </visual>
+    </xacro:macro>
+    <xacro:standoff x="${L/2 - CL*0.38}" y="${CW/2 - 0.012}"/>
+    <xacro:standoff x="${L/2 - CL*0.38}" y="${-CW/2 + 0.012}"/>
+    <xacro:standoff x="${L/2 + CL*0.38}" y="${CW/2 - 0.012}"/>
+    <xacro:standoff x="${L/2 + CL*0.38}" y="${-CW/2 + 0.012}"/>
+    <!-- battery (3S pack) on lower plate -->
+    <visual>
+      <origin xyz="${L/2} 0 ${PLATE_Z + 0.018}"/>
+      <geometry><box size="0.105 0.050 0.033"/></geometry>
+      <material name="battery"/>
+    </visual>
+    <!-- motor driver board -->
+    <visual>
+      <origin xyz="${L/2 - 0.085} 0 ${PLATE_Z + 0.006}"/>
+      <geometry><box size="0.040 0.050 0.010"/></geometry>
+      <material name="pcb"/>
+    </visual>
+    <!-- rear drive motors (gold cans) -->
+    <visual>
+      <origin xyz="0.012 ${T/2 - WW/2 - 0.040} 0" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.0185" length="0.070"/></geometry>
+      <material name="gold"/>
+    </visual>
+    <visual>
+      <origin xyz="0.012 ${-T/2 + WW/2 + 0.040} 0" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.0185" length="0.070"/></geometry>
+      <material name="gold"/>
+    </visual>
+    <!-- steering servo -->
+    <visual>
+      <origin xyz="${L - 0.030} 0 ${PLATE_Z + 0.022}"/>
+      <geometry><box size="0.020 0.040 0.040"/></geometry>
+      <material name="servo_blue"/>
+    </visual>
+    <!-- steering tie-rod -->
+    <visual>
+      <origin xyz="${L - 0.012} 0 0.002" rpy="${pi/2} 0 0"/>
+      <geometry><cylinder radius="0.0025" length="${T - WW - 0.01}"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <!-- Raspberry Pi 5 on the deck + active cooler -->
+    <visual>
+      <origin xyz="${L/2 - 0.045} 0 ${DECK_Z + 0.004}"/>
+      <geometry><box size="0.085 0.056 0.006"/></geometry>
+      <material name="pcb"/>
+    </visual>
+    <visual>
+      <origin xyz="${L/2 - 0.045} 0 ${DECK_Z + 0.012}"/>
+      <geometry><cylinder radius="0.016" length="0.010"/></geometry>
+      <material name="alu"/>
+    </visual>
+    <collision>
+      <origin xyz="${L/2} 0 ${(PLATE_Z + DECK_Z)/2}"/>
+      <geometry><box size="${CL} ${CW} ${DECK_Z - PLATE_Z + TH}"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="${L/2} 0 ${PLATE_Z + 0.02}"/>
+      <mass value="${g['mass_base']}"/>
+      <xacro:box_inertia m="${g['mass_base']}" x="${CL}" y="${CW}" z="0.06"/>
+    </inertial>
+  </link>
+
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${R}"/>
+  </joint>
+
+  <!-- ───────────── wheel visual: tyre + rim + orange spokes (so spin is visible) ───────────── -->
+  <xacro:macro name="wheel_link" params="name side">
+    <link name="${name}">
+      <visual>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${R}" length="${WW}"/></geometry>
+        <material name="rubber"/>
+      </visual>
+      <visual>
+        <origin xyz="0 ${side*WW*0.32} 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${R*0.62}" length="${WW*0.45}"/></geometry>
+        <material name="alu"/>
+      </visual>
+      <visual>
+        <origin xyz="0 ${side*WW*0.56} 0"/>
+        <geometry><box size="${R*1.15} 0.003 0.009"/></geometry>
+        <material name="accent"/>
+      </visual>
+      <visual>
+        <origin xyz="0 ${side*WW*0.56} 0"/>
+        <geometry><box size="0.009 0.003 ${R*1.15}"/></geometry>
+        <material name="accent"/>
+      </visual>
+      <collision>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${R}" length="${WW}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="${g['mass_wheel']}"/>
+        <origin rpy="${pi/2} 0 0"/>
+        <xacro:cyl_inertia m="${g['mass_wheel']}" r="${R}" h="${WW}"/>
+      </inertial>
+    </link>
+  </xacro:macro>
+
+  <!-- rear (driven) wheels -->
+  <xacro:macro name="rear_wheel" params="prefix side">
+    <xacro:wheel_link name="rear_${prefix}_wheel" side="${side}"/>
+    <joint name="rear_${prefix}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="rear_${prefix}_wheel"/>
+      <origin xyz="0 ${side*T/2} 0"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.01" friction="0.0"/>
+    </joint>
+  </xacro:macro>
+  <xacro:rear_wheel prefix="left" side="1"/>
+  <xacro:rear_wheel prefix="right" side="-1"/>
+
+  <!-- front (steered, passive) wheels -->
+  <xacro:macro name="front_wheel" params="prefix side">
+    <link name="front_${prefix}_steer_link">
+      <visual>
+        <origin xyz="0 ${-side*0.012} 0"/>
+        <geometry><box size="0.016 0.012 0.030"/></geometry>
+        <material name="alu"/>
+      </visual>
+      <inertial>
+        <mass value="0.02"/>
+        <xacro:box_inertia m="0.02" x="0.016" y="0.012" z="0.03"/>
+      </inertial>
+    </link>
+    <joint name="front_${prefix}_steer_joint" type="revolute">
+      <parent link="base_link"/>
+      <child link="front_${prefix}_steer_link"/>
+      <origin xyz="${L} ${side*T/2} 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="${-MAXS}" upper="${MAXS}" effort="5.0" velocity="6.0"/>
+      <dynamics damping="0.05"/>
+    </joint>
+    <xacro:wheel_link name="front_${prefix}_wheel" side="${side}"/>
+    <joint name="front_${prefix}_wheel_joint" type="continuous">
+      <parent link="front_${prefix}_steer_link"/>
+      <child link="front_${prefix}_wheel"/>
+      <axis xyz="0 1 0"/>
+      <dynamics damping="0.005"/>
+    </joint>
+  </xacro:macro>
+  <xacro:front_wheel prefix="left" side="1"/>
+  <xacro:front_wheel prefix="right" side="-1"/>
+
+  <!-- ───────────── RPLidar C1 ───────────── -->
+  <link name="laser_link">
+    <visual>
+      <origin xyz="0 0 -0.012"/>
+      <geometry><box size="0.0556 0.0556 0.024"/></geometry>
+      <material name="lidar"/>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0.006"/>
+      <geometry><cylinder radius="0.024" length="0.017"/></geometry>
+      <material name="lidar"/>
+    </visual>
+    <visual>
+      <origin xyz="0.0235 0 0.006"/>
+      <geometry><box size="0.003 0.012 0.008"/></geometry>
+      <material name="accent"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.005"/>
+      <geometry><box size="0.0556 0.0556 0.041"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.11"/>
+      <xacro:box_inertia m="0.11" x="0.0556" y="0.0556" z="0.041"/>
+    </inertial>
+  </link>
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="laser_link"/>
+    <origin xyz="${g['lidar_x']} 0 ${g['lidar_z']}" rpy="0 0 ${g['lidar_yaw']}"/>
+  </joint>
+
+  <!-- ───────────── IMU ───────────── -->
+  <link name="imu_link">
+    <visual>
+      <geometry><box size="0.024 0.016 0.004"/></geometry>
+      <material name="imu_red"/>
+    </visual>
+    <inertial>
+      <mass value="0.005"/>
+      <xacro:box_inertia m="0.005" x="0.024" y="0.016" z="0.004"/>
+    </inertial>
+  </link>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="${g['imu_x']} 0 ${g['imu_z']}"/>
+  </joint>
+
+  <!-- ───────────── Pi Camera ───────────── -->
+  <link name="camera_link">
+    <visual>
+      <geometry><box size="0.004 0.025 0.024"/></geometry>
+      <material name="pcb"/>
+    </visual>
+    <visual>
+      <origin xyz="0.004 0 0.003" rpy="0 ${pi/2} 0"/>
+      <geometry><cylinder radius="0.0045" length="0.005"/></geometry>
+      <material name="lens"/>
+    </visual>
+    <inertial>
+      <mass value="0.005"/>
+      <xacro:box_inertia m="0.005" x="0.004" y="0.025" z="0.024"/>
+    </inertial>
+  </link>
+  <joint name="camera_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="camera_link"/>
+    <origin xyz="${g['camera_x']} 0 ${g['camera_z']}" rpy="0 ${g['camera_pitch']} 0"/>
+  </joint>
+  <link name="camera_optical_link"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_link"/>
+    <origin rpy="${-pi/2} 0 ${-pi/2}"/>
+  </joint>
+
+  <xacro:if value="$(arg sim)">
+    <xacro:include filename="$(find ackermann_bot)/urdf/gazebo.xacro"/>
+  </xacro:if>
+</robot>

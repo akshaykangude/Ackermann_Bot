@@ -1,0 +1,7 @@
+# /etc/udev/rules.d/99-ackermann-bot.rules
+# RPLidar C1 USB adapter (Silicon Labs CP210x)
+KERNEL=="ttyUSB*", ATTRS{idVendor}=="10c4", ATTRS{idProduct}=="ea60", MODE:="0666", SYMLINK+="rplidar"
+# Hiwonder / WitMotion IMU USB-TTL (CH340) – only if you use the IMU over USB
+KERNEL=="ttyUSB*", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", MODE:="0666", SYMLINK+="imu"
+# Hardware PWM sysfs nodes writable by the gpio group
+SUBSYSTEM=="pwm*", PROGRAM="/bin/sh -c 'chgrp -R gpio /sys/class/pwm && chmod -R g=u /sys/class/pwm; chgrp -R gpio /sys/devices/platform/axi/*.pcie/*.pwm/pwm/pwmchip* && chmod -R g=u /sys/devices/platform/axi/*.pcie/*.pwm/pwm/pwmchip*'"
