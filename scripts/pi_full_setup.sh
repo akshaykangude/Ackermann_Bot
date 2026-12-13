@@ -69,7 +69,7 @@ step "6/7  Remote access"
 command -v tailscale >/dev/null || curl -fsSL https://tailscale.com/install.sh | sh
 # RustDesk needs X11, an auto-logged-in desktop, and its service
 GDM=/etc/gdm3/custom.conf
-sudo sed -i 's/^#\?\s*WaylandEnable=.*/WaylandEnable=false/' "$GDM"
+# (desktop stays on Wayland – switching to X11 blanked the Pi 5 screen)
 sudo sed -i "s/^#\?\s*AutomaticLoginEnable\s*=.*/AutomaticLoginEnable = true/" "$GDM"
 sudo sed -i "s/^#\?\s*AutomaticLogin\s*=.*/AutomaticLogin = $USER/" "$GDM"
 grep -q '^AutomaticLoginEnable' "$GDM" || sudo sed -i "/^\[daemon\]/a AutomaticLoginEnable = true\nAutomaticLogin = $USER" "$GDM"
