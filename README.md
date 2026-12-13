@@ -81,3 +81,13 @@ and **http://<pi-ip>:8080** gives the dashboard from any phone.
 * x4 decoding gives 3 960 counts per wheel revolution (11 PPR × 4 × 90). At full speed that is ~13 k edges/s, which lgpio handles on the Pi 5. If you later need higher-rate control, move the encoders/PWM to a Pico or ESP32 and keep the same ROS interface.
 * An Ackermann car cannot turn on the spot: with `linear.x = 0` and `angular.z ≠ 0` the driver only pre-steers the wheels.
 * Nav2: use the **Regulated Pure Pursuit** or **MPPI (Ackermann motion model)** controller and the **Smac Hybrid-A\*** planner with `minimum_turning_radius = wheelbase / tan(max_steer)` (≈ 0.35 m with the defaults).
+
+## 3 · One-command Pi setup + gamepad
+```bash
+mkdir -p ~/ros2_ws/src && cd ~/ros2_ws/src
+git clone -b pi-setup https://github.com/akshaykangude/ackermann_bot.git
+cd ackermann_bot && bash scripts/pi_full_setup.sh      # ROS 2 Jazzy, drivers, fan, SSH, Tailscale, RustDesk
+sudo tailscale up --ssh && sudo reboot
+```
+Gamepad (Nexus / Xbox-layout USB receiver): `ros2 launch ackermann_bot joy.launch.py` —
+hold **LB** to drive (left stick = speed, right stick = steering), **LB+RB** = turbo. Mapping in `config/joy_teleop.yaml`.

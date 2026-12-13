@@ -1,0 +1,28 @@
+# Gamepad teleop for ackermann_bot (Nexus wireless controller, Xbox/XInput layout on Linux).
+# Hold LB to drive, LB+RB for turbo. Release LB = robot stops (dead-man switch).
+# Check your controller's numbering with:  ros2 run joy joy_enumerate_devices
+#                                    and:  ros2 topic echo /joy   (move sticks / press buttons)
+joy_node:
+  ros__parameters:
+    device_id: 0
+    deadzone: 0.08
+    autorepeat_rate: 20.0
+    coalesce_interval_ms: 1
+
+teleop_twist_joy_node:
+  ros__parameters:
+    require_enable_button: true
+    enable_button: 4          # LB
+    enable_turbo_button: 5    # RB
+    axis_linear:
+      x: 1                    # left stick up/down  -> forward/back
+    scale_linear:
+      x: 0.20                 # m/s (normal)
+    scale_linear_turbo:
+      x: 0.35                 # m/s (turbo = max_speed in geometry.yaml)
+    axis_angular:
+      yaw: 3                  # right stick left/right -> steering
+    scale_angular:
+      yaw: 1.2                # rad/s
+    scale_angular_turbo:
+      yaw: 1.8
