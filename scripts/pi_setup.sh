@@ -39,7 +39,7 @@ echo 'SUBSYSTEM=="gpio", KERNEL=="gpiochip*", GROUP="gpio", MODE="0660"' | \
 
 echo "== build =="
 cd "$WS"
-source /opt/ros/jazzy/setup.bash
+set +u; source /opt/ros/jazzy/setup.bash; set -u   # ROS setup files use unset variables
 rosdep install --from-paths src --ignore-src -y --skip-keys "ros_gz_sim ros_gz_bridge joint_state_publisher_gui rviz2" || true
 colcon build --symlink-install
 grep -qxF "source $WS/install/setup.bash" ~/.bashrc || echo "source $WS/install/setup.bash" >> ~/.bashrc
