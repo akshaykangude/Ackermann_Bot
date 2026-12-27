@@ -19,4 +19,4 @@ jobs:
       - name: Syntax check
         run: python -m compileall -q ackermann_bot scripts test
       - name: Run unit tests
-        run: pytest -v test
+        run: python -m pytest -v test
